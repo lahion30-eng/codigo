@@ -45,23 +45,53 @@ def list():
   console.print(table)
 
 @app.command(short_help="Update one task")
-def update(uuid_task: str, name: str, description: str, status: STATUS):
-    conn = connect_database("./src/database/todo.db")
+def update(
+    uuid: str = typer.Argument(..., help="The UUID of the task to update."),
+    name: str = typer.Option(None, help="New name for the task."),
+    description: str = typer.Option(None, help="New description for the task."),
+    status: STATUS = typer.Option(None, help="New status for the task (COMPLETED, PENDING, IN_PROGRESS).")
+):
+   
+    if not (name or description or status):
+        print("[bold yellow]Warning:[/bold yellow] You must provide at least one option to update (--name, --description, or --status).")
+        return
 
-    if conn:
-        cursor = conn.cursor()
-        cursor.execute(
-            "UPDATE tasks SET name = ?, description = ?, status = ? WHERE uuid = ?",
-            (name, description, status, uuid_task)
-        )
-        conn.commit()
+    
+    local_conn = connect_database("./src/database/todo.db") 
+    if local_conn:
+        cursor = local_conn.cursor()
+        
+    
+        fields = []
+        values = []
 
+        if name:
+            fields.append("name = ?")
+            values.append(name)
+        if description:
+            fields.append("description = ?")
+            values.append(description)
+        if status:
+            fields.append("status = ?")
+            values.append(status)
+        
+       
+        values.append(uuid) 
+
+        sql = f"UPDATE TASKS SET {', '.join(fields)} WHERE uuid = ?"
+        
+       
+        cursor.execute(sql, tuple(values))
+        
         if cursor.rowcount > 0:
-            print(f"[bold green]Task {uuid_task} updated successfully.[/bold green]")
+            local_conn.commit()
+            print(f"Task with UUID [bold yellow]{uuid}[/bold yellow] has been [bold green]updated[/bold green].")
         else:
-            print(f"[bold red]No task found with UUID: {uuid_task}[/bold red]")
+            
+             print(f"Error: No task found with UUID [bold red]{uuid}[/bold red] or no changes were made.")
+        
+        local_conn.close()
 
-        conn.close()
 
 
 @app.command(short_help="Delete one task")
@@ -81,5 +111,5 @@ def delete(uuid_task: str):
         conn.close()
 
 
-if __name__ == "__main__":
+if __name__ == "_main_":
   app()
